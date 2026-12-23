@@ -1,0 +1,33 @@
+/* Yogi Pay — Custom Styles */
+
+body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: linear-gradient(135deg, #f3eefb 0%, #ebe5f7 50%, #e5ecf8 100%);
+      -webkit-tap-highlight-color: transparent;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes scanLine {
+      0%, 100% { top: 8%; }
+      50% { top: 86%; }
+    }
+    .scan-line {
+      animation: scanLine 2.2s ease-in-out infinite;
+    }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-8px); }
+      40%, 80% { transform: translateX(8px); }
+    }
+    .animate-shake { animation: shake 0.35s ease-in-out; }
+    @keyframes popIn {
+      0% { transform: scale(0.92); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop { animation: popIn 0.22s ease-out; }
+    .scratch-overlay {
+      background: linear-gradient(135deg, #7b3fe4 0%, #5f259f 45%, #8b5cf6 100%);
+    }
+    .phone-shadow {
+      box-shadow: 0 25px 60px -15px rgba(76, 29, 128, 0.25), 0 0 0 1px rgba(95, 37, 159, 0.08);
+    }

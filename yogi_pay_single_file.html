@@ -1,0 +1,1794 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Yogi Pay — Instant UPI, Bills & Payments</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            yogi: {
+              50: '#f5f0ff',
+              100: '#ece0ff',
+              200: '#d8c2ff',
+              500: '#7b3fe4',
+              600: '#5f259f',
+              700: '#4c1d80',
+              800: '#391561',
+              900: '#270d44',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: linear-gradient(135deg, #f3eefb 0%, #ebe5f7 50%, #e5ecf8 100%);
+      -webkit-tap-highlight-color: transparent;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes scanLine {
+      0%, 100% { top: 8%; }
+      50% { top: 86%; }
+    }
+    .scan-line {
+      animation: scanLine 2.2s ease-in-out infinite;
+    }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-8px); }
+      40%, 80% { transform: translateX(8px); }
+    }
+    .animate-shake { animation: shake 0.35s ease-in-out; }
+    @keyframes popIn {
+      0% { transform: scale(0.92); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop { animation: popIn 0.22s ease-out; }
+    .scratch-overlay {
+      background: linear-gradient(135deg, #7b3fe4 0%, #5f259f 45%, #8b5cf6 100%);
+    }
+    .phone-shadow {
+      box-shadow: 0 25px 60px -15px rgba(76, 29, 128, 0.25), 0 0 0 1px rgba(95, 37, 159, 0.08);
+    }
+  </style>
+</head>
+<body class="min-h-screen text-slate-900 antialiased">
+
+  <!-- Main Responsive Wrapper -->
+  <div class="max-w-5xl mx-auto px-0 sm:px-4 py-0 sm:py-6 lg:flex lg:items-start lg:justify-center lg:gap-7">
+
+    <!-- Left / Main Mobile App Shell -->
+    <div id="appShell" class="w-full lg:w-[420px] shrink-0 bg-[#f6f4fa] sm:rounded-[32px] phone-shadow overflow-hidden flex flex-col min-h-screen sm:min-h-[820px] sm:max-h-[880px] relative">
+
+      <!-- Top Header -->
+      <header class="bg-gradient-to-r from-yogi-700 via-yogi-600 to-yogi-500 text-white px-4 pt-3.5 pb-3 shrink-0 z-20">
+        <div class="flex items-center justify-between gap-2">
+          <button id="headerProfileBtn" type="button" class="flex items-center gap-2.5 text-left min-w-0">
+            <div class="w-9 h-9 rounded-full bg-white text-yogi-700 font-extrabold text-sm flex items-center justify-center shadow-sm shrink-0">YP</div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1">
+                <span class="font-bold text-sm leading-tight truncate">Yogi Pay</span>
+                <span class="bg-white/20 text-[10px] font-semibold px-1.5 py-0.5 rounded-full">DEMO</span>
+              </div>
+              <div class="flex items-center gap-1 text-[11px] text-purple-100 truncate">
+                <i data-lucide="map-pin" class="w-3 h-3 shrink-0"></i>
+                <span class="truncate">Patna, Bihar • yogi@yogipay</span>
+              </div>
+            </div>
+          </button>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="soundToggleBtn" type="button" title="Toggle payment chime" class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center transition">
+              <i id="soundIcon" data-lucide="volume-2" class="w-4 h-4"></i>
+            </button>
+            <button id="openScanHeaderBtn" type="button" title="Scan QR" class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center transition">
+              <i data-lucide="scan-line" class="w-4 h-4"></i>
+            </button>
+            <button id="openNotifBtn" type="button" title="Notifications" class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center transition relative">
+              <i data-lucide="bell" class="w-4 h-4"></i>
+              <span id="notifBadge" class="hidden absolute -top-0.5 -right-0.5 w-4 h-4 bg-rose-500 text-white text-[9px] font-bold rounded-full flex items-center justify-center ring-2 ring-yogi-600">0</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Scrollable View Container -->
+      <main id="mainScroll" class="flex-1 overflow-y-auto no-scrollbar pb-24">
+
+        <!-- VIEW: HOME -->
+        <section id="view-home" class="app-view p-3.5 space-y-3.5">
+
+          <!-- Promo Banner -->
+          <div class="rounded-2xl bg-gradient-to-br from-yogi-800 via-yogi-600 to-indigo-600 text-white p-4 relative overflow-hidden shadow-md">
+            <div class="absolute -right-6 -top-6 w-28 h-28 rounded-full bg-white/10"></div>
+            <div class="absolute right-8 -bottom-8 w-24 h-24 rounded-full bg-fuchsia-400/20"></div>
+            <div class="relative z-10 flex items-center justify-between gap-3">
+              <div>
+                <p class="text-[11px] uppercase tracking-wider font-semibold text-purple-200">Zero-Fee UPI • Instant</p>
+                <h2 id="bannerTitle" class="text-base font-bold mt-0.5 leading-snug">Pay Bills & Win Cashback</h2>
+                <p id="bannerSub" class="text-xs text-purple-100 mt-1">Scratch cards on every payment over ₹50 in this demo.</p>
+                <button id="bannerActionBtn" type="button" class="mt-2.5 bg-white text-yogi-700 text-xs font-bold px-3.5 py-1.5 rounded-full hover:bg-purple-50 transition shadow-sm">
+                  Pay Now
+                </button>
+              </div>
+              <div class="w-14 h-14 rounded-2xl bg-white/15 backdrop-blur flex items-center justify-center shrink-0">
+                <i data-lucide="zap" class="w-7 h-7 text-amber-300"></i>
+              </div>
+            </div>
+          </div>
+
+          <!-- Money Transfers -->
+          <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-purple-50">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold text-slate-800">Transfer Money</h3>
+              <button type="button" data-action="my-qr" class="text-xs font-semibold text-yogi-600 hover:underline flex items-center gap-1">
+                <i data-lucide="qr-code" class="w-3.5 h-3.5"></i> My QR
+              </button>
+            </div>
+            <div class="grid grid-cols-4 gap-2 text-center">
+              <button type="button" data-action="send-mobile" class="group flex flex-col items-center gap-1.5 p-1.5 rounded-xl hover:bg-yogi-50 transition">
+                <div class="w-12 h-12 rounded-2xl bg-yogi-600 text-white flex items-center justify-center shadow-sm group-hover:scale-105 transition">
+                  <i data-lucide="smartphone" class="w-5 h-5"></i>
+                </div>
+                <span class="text-[11px] font-medium text-slate-700 leading-tight">To Mobile<br/>Number</span>
+              </button>
+              <button type="button" data-action="send-bank" class="group flex flex-col items-center gap-1.5 p-1.5 rounded-xl hover:bg-yogi-50 transition">
+                <div class="w-12 h-12 rounded-2xl bg-yogi-600 text-white flex items-center justify-center shadow-sm group-hover:scale-105 transition">
+                  <i data-lucide="landmark" class="w-5 h-5"></i>
+                </div>
+                <span class="text-[11px] font-medium text-slate-700 leading-tight">To Bank /<br/>UPI ID</span>
+              </button>
+              <button type="button" data-action="send-self" class="group flex flex-col items-center gap-1.5 p-1.5 rounded-xl hover:bg-yogi-50 transition">
+                <div class="w-12 h-12 rounded-2xl bg-yogi-600 text-white flex items-center justify-center shadow-sm group-hover:scale-105 transition">
+                  <i data-lucide="repeat" class="w-5 h-5"></i>
+                </div>
+                <span class="text-[11px] font-medium text-slate-700 leading-tight">To Self<br/>Account</span>
+              </button>
+              <button type="button" data-action="check-balance" class="group flex flex-col items-center gap-1.5 p-1.5 rounded-xl hover:bg-yogi-50 transition">
+                <div class="w-12 h-12 rounded-2xl bg-yogi-600 text-white flex items-center justify-center shadow-sm group-hover:scale-105 transition">
+                  <i data-lucide="wallet" class="w-5 h-5"></i>
+                </div>
+                <span class="text-[11px] font-medium text-slate-700 leading-tight">Check<br/>Balance</span>
+              </button>
+            </div>
+            <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px]">
+              <button type="button" data-action="my-qr" class="flex items-center gap-1.5 text-slate-600 hover:text-yogi-700 font-medium">
+                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                <span>UPI ID: <strong class="text-slate-800">yogi@yogipay</strong></span>
+              </button>
+              <span id="homePrimaryBank" class="text-yogi-700 font-semibold">SBI ••4821</span>
+            </div>
+          </div>
+
+          <!-- Quick Trio: Wallet, Rewards, Refer -->
+          <div class="grid grid-cols-3 gap-2.5">
+            <button type="button" data-action="wallet" class="bg-blue-600 hover:bg-blue-700 text-white rounded-2xl p-3 text-left shadow-sm transition flex flex-col items-center text-center gap-1">
+              <div class="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center">
+                <i data-lucide="briefcase" class="w-4 h-4"></i>
+              </div>
+              <span class="text-[11px] font-bold">Yogi Wallet</span>
+              <span id="homeWalletAmt" class="text-[11px] font-semibold text-blue-100">₹0.00</span>
+            </button>
+            <button type="button" data-tab="rewards" class="bg-gradient-to-br from-fuchsia-600 to-purple-700 hover:opacity-95 text-white rounded-2xl p-3 text-left shadow-sm transition flex flex-col items-center text-center gap-1 relative">
+              <div class="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center">
+                <i data-lucide="gift" class="w-4 h-4"></i>
+              </div>
+              <span class="text-[11px] font-bold">Rewards</span>
+              <span id="homeRewardCount" class="text-[11px] font-semibold text-pink-100">0 cards</span>
+            </button>
+            <button type="button" data-action="refer" class="bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl p-3 text-left shadow-sm transition flex flex-col items-center text-center gap-1">
+              <div class="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center">
+                <i data-lucide="share-2" class="w-4 h-4"></i>
+              </div>
+              <span class="text-[11px] font-bold">Refer & Earn</span>
+              <span class="text-[11px] font-semibold text-emerald-100">Get ₹100</span>
+            </button>
+          </div>
+
+          <!-- Recharge & Pay Bills -->
+          <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-purple-50">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold text-slate-800">Recharge & Pay Bills</h3>
+              <span class="text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">Instant</span>
+            </div>
+            <div class="grid grid-cols-4 gap-y-3.5 gap-x-2 text-center">
+              <button type="button" data-bill="mobile" class="flex flex-col items-center gap-1.5 hover:bg-purple-50 p-1 rounded-xl transition">
+                <div class="w-10 h-10 rounded-full bg-purple-100 text-yogi-700 flex items-center justify-center">
+                  <i data-lucide="smartphone-charging" class="w-5 h-5"></i>
+                </div>
+                <span class="text-[11px] font-medium text-slate-700 leading-tight">Mobile<br/>Recharge</span>
+              </button>
+              <button type="button" data-bill="electricity" class="flex flex-col items-center gap-1.5 hover:bg-purple-50 p-1 rounded-xl transition">
+                <div class="w-10 h-10 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center">
+                  <i data-lucide="lightbulb" class="w-5 h-5"></i>
+                </div>
+                <span class="text-[11px] font-medium text-slate-700 leading-tight">Electricity<br/>Bill</span>
+              </button>
+              <button type="button" data-bill="dth" class="flex flex-col items-center gap-1.5 hover:bg-purple-50 p-1 rounded-xl transition">
+                <div class="w-10 h-10 rounded-full bg-sky-100 text-sky-700 flex items-center justify-center">
+                  <i data-lucide="tv" class="w-5 h-5"></i>
+                </div>
+                <span class="text-[11px] font-medium text-slate-700 leading-tight">DTH<br/>Recharge</span>
+              </button>
+              <button type="button" data-bill="fastag" class="flex flex-col items-center gap-1.5 hover:bg-purple-50 p-1 rounded-xl transition">
+                <div class="w-10 h-10 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center">
+                  <i data-lucide="car" class="w-5 h-5"></i>
+                </div>
+                <span class="text-[11px] font-medium text-slate-700 leading-tight">FASTag<br/>Recharge</span>
+              </button>
+              <button type="button" data-bill="creditcard" class="flex flex-col items-center gap-1.5 hover:bg-purple-50 p-1 rounded-xl transition">
+                <div class="w-10 h-10 rounded-full bg-rose-100 text-rose-700 flex items-center justify-center">
+                  <i data-lucide="credit-card" class="w-5 h-5"></i>
+                </div>
+                <span class="text-[11px] font-medium text-slate-700 leading-tight">Credit Card<br/>Bill</span>
+              </button>
+              <button type="button" data-bill="broadband" class="flex flex-col items-center gap-1.5 hover:bg-purple-50 p-1 rounded-xl transition">
+                <div class="w-10 h-10 rounded-full bg-teal-100 text-teal-700 flex items-center justify-center">
+                  <i data-lucide="wifi" class="w-5 h-5"></i>
+                </div>
+                <span class="text-[11px] font-medium text-slate-700 leading-tight">Broadband<br/>/ Wi-Fi</span>
+              </button>
+              <button type="button" data-bill="gas" class="flex flex-col items-center gap-1.5 hover:bg-purple-50 p-1 rounded-xl transition">
+                <div class="w-10 h-10 rounded-full bg-orange-100 text-orange-700 flex items-center justify-center">
+                  <i data-lucide="flame" class="w-5 h-5"></i>
+                </div>
+                <span class="text-[11px] font-medium text-slate-700 leading-tight">Book a<br/>Cylinder</span>
+              </button>
+              <button type="button" data-bill="water" class="flex flex-col items-center gap-1.5 hover:bg-purple-50 p-1 rounded-xl transition">
+                <div class="w-10 h-10 rounded-full bg-cyan-100 text-cyan-700 flex items-center justify-center">
+                  <i data-lucide="droplets" class="w-5 h-5"></i>
+                </div>
+                <span class="text-[11px] font-medium text-slate-700 leading-tight">Water<br/>Bill</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Recent Contacts -->
+          <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-purple-50">
+            <h3 class="text-sm font-bold text-slate-800 mb-3">Quick Pay People</h3>
+            <div id="quickContactsRow" class="flex gap-3 overflow-x-auto no-scrollbar pb-1"></div>
+          </div>
+
+          <!-- Recent Activity Snippet -->
+          <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-purple-50">
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="text-sm font-bold text-slate-800">Recent Transactions</h3>
+              <button type="button" data-tab="history" class="text-xs font-semibold text-yogi-600 hover:underline">View All</button>
+            </div>
+            <div id="homeRecentTxns" class="divide-y divide-slate-100"></div>
+          </div>
+
+        </section>
+
+        <!-- VIEW: STORES & WEALTH -->
+        <section id="view-stores" class="app-view hidden p-3.5 space-y-3.5">
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-purple-50">
+            <div class="flex items-center justify-between">
+              <div>
+                <p class="text-[11px] font-semibold text-amber-600 uppercase tracking-wide">Digital Gold Vault (Demo)</p>
+                <h3 class="text-lg font-extrabold text-slate-900 mt-0.5"><span id="goldGrams">0.0000</span> g</h3>
+                <p class="text-xs text-slate-500">Est. value: <strong id="goldValue">₹0.00</strong> (@ ₹7,850/g sample rate)</p>
+              </div>
+              <div class="w-12 h-12 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center">
+                <i data-lucide="coins" class="w-6 h-6"></i>
+              </div>
+            </div>
+            <div class="grid grid-cols-3 gap-2 mt-3">
+              <button type="button" data-buy-gold="100" class="py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-bold border border-amber-200 transition">Buy ₹100</button>
+              <button type="button" data-buy-gold="500" class="py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-bold border border-amber-200 transition">Buy ₹500</button>
+              <button type="button" data-buy-gold="1000" class="py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold transition shadow-sm">Buy ₹1,000</button>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-purple-50">
+            <h3 class="text-sm font-bold text-slate-800 mb-2.5">Nearby Stores & Merchants</h3>
+            <div class="flex gap-1.5 overflow-x-auto no-scrollbar mb-3" id="storeFilterRow">
+              <button type="button" data-store-cat="All" class="store-cat-btn px-3 py-1 rounded-full text-xs font-semibold bg-yogi-600 text-white shrink-0">All</button>
+              <button type="button" data-store-cat="Food" class="store-cat-btn px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 shrink-0">Food</button>
+              <button type="button" data-store-cat="Grocery" class="store-cat-btn px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 shrink-0">Grocery</button>
+              <button type="button" data-store-cat="Pharmacy" class="store-cat-btn px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 shrink-0">Pharmacy</button>
+              <button type="button" data-store-cat="Fuel" class="store-cat-btn px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 shrink-0">Fuel</button>
+            </div>
+            <div id="storesList" class="space-y-2.5"></div>
+          </div>
+        </section>
+
+        <!-- VIEW: REWARDS -->
+        <section id="view-rewards" class="app-view hidden p-3.5 space-y-3.5">
+          <div class="bg-gradient-to-r from-fuchsia-700 to-yogi-700 text-white rounded-2xl p-4 shadow-md">
+            <p class="text-xs text-pink-200 font-medium">Total Cashback Earned</p>
+            <div class="flex items-end justify-between mt-1">
+              <h2 id="rewardsTotalEarned" class="text-3xl font-extrabold">₹0</h2>
+              <span class="text-xs bg-white/20 px-2.5 py-1 rounded-full font-semibold">Credited to Wallet</span>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-purple-50">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold text-slate-800">Your Scratch Cards</h3>
+              <span class="text-[11px] text-slate-500">Tap to reveal</span>
+            </div>
+            <div id="scratchCardsGrid" class="grid grid-cols-2 gap-3"></div>
+          </div>
+
+          <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-purple-50">
+            <h3 class="text-sm font-bold text-slate-800 mb-3">Active Offer Coupons</h3>
+            <div id="couponsList" class="space-y-2.5"></div>
+          </div>
+        </section>
+
+        <!-- VIEW: HISTORY -->
+        <section id="view-history" class="app-view hidden p-3.5 space-y-3">
+          <div class="bg-white rounded-2xl p-3 shadow-sm border border-purple-50 space-y-2.5">
+            <div class="relative">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="historySearch" type="text" placeholder="Search name, UPI ID, or category..." class="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-yogi-500" />
+            </div>
+            <div class="flex gap-1.5 overflow-x-auto no-scrollbar">
+              <button type="button" data-hist-filter="All" class="hist-filter-btn px-3 py-1 rounded-full text-[11px] font-semibold bg-yogi-600 text-white shrink-0">All</button>
+              <button type="button" data-hist-filter="debit" class="hist-filter-btn px-3 py-1 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 shrink-0">Sent / Paid</button>
+              <button type="button" data-hist-filter="credit" class="hist-filter-btn px-3 py-1 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 shrink-0">Received</button>
+              <button type="button" data-hist-filter="Bill" class="hist-filter-btn px-3 py-1 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 shrink-0">Bills</button>
+              <button type="button" data-hist-filter="Reward" class="hist-filter-btn px-3 py-1 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 shrink-0">Rewards</button>
+            </div>
+          </div>
+          <div class="bg-white rounded-2xl shadow-sm border border-purple-50 overflow-hidden">
+            <div id="historyFullList" class="divide-y divide-slate-100"></div>
+          </div>
+        </section>
+
+        <!-- VIEW: PROFILE -->
+        <section id="view-profile" class="app-view hidden p-3.5 space-y-3.5">
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-purple-50 flex items-center gap-3.5">
+            <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-yogi-600 to-fuchsia-600 text-white font-extrabold text-xl flex items-center justify-center shadow-sm">Y</div>
+            <div class="min-w-0 flex-1">
+              <h3 class="font-bold text-base text-slate-900">Yogi Kumar</h3>
+              <p class="text-xs text-slate-500">+91 98765 43210</p>
+              <button type="button" id="copyUpiProfileBtn" class="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-yogi-700 bg-yogi-50 px-2 py-0.5 rounded-full">
+                <span>yogi@yogipay</span>
+                <i data-lucide="copy" class="w-3 h-3"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-purple-50">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold text-slate-800">Linked Bank Accounts</h3>
+              <button type="button" id="openAddBankBtn" class="text-xs font-semibold text-yogi-600 hover:underline flex items-center gap-1">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add Bank
+              </button>
+            </div>
+            <div id="profileBanksList" class="space-y-2.5"></div>
+          </div>
+
+          <div class="bg-white rounded-2xl shadow-sm border border-purple-50 divide-y divide-slate-100">
+            <button type="button" id="openChangePinBtn" class="w-full px-4 py-3 flex items-center justify-between hover:bg-slate-50 transition text-left">
+              <div class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded-xl bg-purple-100 text-yogi-700 flex items-center justify-center"><i data-lucide="shield-check" class="w-4 h-4"></i></div>
+                <div>
+                  <p class="text-xs font-bold text-slate-800">Change Demo UPI PIN</p>
+                  <p class="text-[11px] text-slate-500">Current demo PIN defaults to 1234</p>
+                </div>
+              </div>
+              <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
+            </button>
+            <button type="button" data-action="my-qr" class="w-full px-4 py-3 flex items-center justify-between hover:bg-slate-50 transition text-left">
+              <div class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center"><i data-lucide="qr-code" class="w-4 h-4"></i></div>
+                <div>
+                  <p class="text-xs font-bold text-slate-800">My Yogi Pay QR Code</p>
+                  <p class="text-[11px] text-slate-500">Share to receive instant demo payments</p>
+                </div>
+              </div>
+              <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
+            </button>
+            <button type="button" id="resetDemoBtn" class="w-full px-4 py-3 flex items-center justify-between hover:bg-rose-50 transition text-left">
+              <div class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center"><i data-lucide="rotate-ccw" class="w-4 h-4"></i></div>
+                <div>
+                  <p class="text-xs font-bold text-rose-700">Reset Demo Data</p>
+                  <p class="text-[11px] text-slate-500">Restore sample balances & history</p>
+                </div>
+              </div>
+              <i data-lucide="chevron-right" class="w-4 h-4 text-rose-400"></i>
+            </button>
+          </div>
+
+          <p class="text-center text-[11px] text-slate-400 px-3">
+            Yogi Pay is an interactive browser simulation built for demonstration. No real bank accounts, UPI servers, or money transfers are connected.
+          </p>
+        </section>
+
+      </main>
+
+      <!-- Bottom Navigation -->
+      <nav class="absolute bottom-0 inset-x-0 bg-white/95 backdrop-blur border-t border-slate-200 px-2 py-1.5 flex items-center justify-around z-20">
+        <button type="button" data-tab="home" class="nav-btn flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-yogi-600 transition">
+          <i data-lucide="home" class="w-5 h-5"></i>
+          <span class="text-[10px] font-bold">Home</span>
+        </button>
+        <button type="button" data-tab="stores" class="nav-btn flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-slate-500 hover:text-yogi-600 transition">
+          <i data-lucide="store" class="w-5 h-5"></i>
+          <span class="text-[10px] font-semibold">Stores</span>
+        </button>
+        <button type="button" id="bottomScanBtn" class="relative -mt-6 w-14 h-14 rounded-2xl bg-gradient-to-br from-yogi-500 to-yogi-700 text-white shadow-lg shadow-yogi-600/35 flex items-center justify-center border-4 border-white hover:scale-105 transition">
+          <i data-lucide="qr-code" class="w-6 h-6"></i>
+        </button>
+        <button type="button" data-tab="rewards" class="nav-btn flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-slate-500 hover:text-yogi-600 transition">
+          <i data-lucide="gift" class="w-5 h-5"></i>
+          <span class="text-[10px] font-semibold">Rewards</span>
+        </button>
+        <button type="button" data-tab="history" class="nav-btn flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-slate-500 hover:text-yogi-600 transition">
+          <i data-lucide="arrow-left-right" class="w-5 h-5"></i>
+          <span class="text-[10px] font-semibold">History</span>
+        </button>
+      </nav>
+
+      <!-- In-App Modal Backdrop -->
+      <div id="modalRoot" class="hidden absolute inset-0 z-40 bg-slate-900/55 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-3">
+        <div id="modalCard" class="w-full bg-white rounded-t-3xl sm:rounded-3xl max-h-[90%] overflow-y-auto no-scrollbar shadow-2xl animate-pop"></div>
+      </div>
+
+      <!-- Toast Notification -->
+      <div id="toast" class="pointer-events-none opacity-0 translate-y-3 transition-all duration-200 absolute top-16 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-xl max-w-[90%] text-center whitespace-nowrap"></div>
+
+    </div>
+
+    <!-- Desktop Side Panel (Hidden on narrow mobile/panel) -->
+    <aside class="hidden lg:flex flex-col gap-4 flex-1 max-w-md pt-2">
+      <div class="bg-white/90 backdrop-blur rounded-3xl p-5 shadow-sm border border-purple-100">
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-2.5">
+            <div class="w-10 h-10 rounded-xl bg-yogi-600 text-white font-extrabold flex items-center justify-center">YP</div>
+            <div>
+              <h1 class="font-extrabold text-lg text-slate-900 leading-tight">Yogi Pay</h1>
+              <p class="text-xs text-slate-500">Interactive PhonePe-Style UPI Simulator</p>
+            </div>
+          </div>
+          <span class="text-[11px] font-bold bg-amber-100 text-amber-800 px-2.5 py-1 rounded-full">Demo Mode</span>
+        </div>
+        <p class="text-xs text-slate-600 leading-relaxed">
+          Test instant UPI money transfers, QR scanning, mobile & electricity bills, wallet top-ups, Digital Gold, scratch card rewards, and bank balance checks inside this live browser app.
+        </p>
+        <div class="mt-4 grid grid-cols-2 gap-2.5">
+          <div class="rounded-2xl bg-yogi-50 p-3 border border-purple-100">
+            <p class="text-[11px] font-semibold text-yogi-700">Default Demo UPI PIN</p>
+            <p class="text-xl font-extrabold text-yogi-900 tracking-widest mt-0.5" id="sidePinDisplay">1234</p>
+          </div>
+          <div class="rounded-2xl bg-emerald-50 p-3 border border-emerald-100">
+            <p class="text-[11px] font-semibold text-emerald-700">Total Linked Funds</p>
+            <p class="text-xl font-extrabold text-emerald-900 mt-0.5" id="sideTotalFunds">₹0</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white/90 backdrop-blur rounded-3xl p-5 shadow-sm border border-purple-100">
+        <h2 class="text-sm font-bold text-slate-800 mb-3">Accounts & Wallet Snapshot</h2>
+        <div id="sideAccountsSnapshot" class="space-y-2"></div>
+      </div>
+
+      <div class="bg-white/90 backdrop-blur rounded-3xl p-5 shadow-sm border border-purple-100">
+        <h2 class="text-sm font-bold text-slate-800 mb-2">Quick Actions</h2>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" data-action="send-mobile" class="px-3 py-2.5 rounded-xl bg-yogi-600 hover:bg-yogi-700 text-white text-xs font-bold transition">Send Money</button>
+          <button type="button" id="sideScanBtn" class="px-3 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition">Scan Merchant QR</button>
+          <button type="button" data-bill="mobile" class="px-3 py-2.5 rounded-xl bg-purple-100 hover:bg-purple-200 text-yogi-800 text-xs font-bold transition">Mobile Recharge</button>
+          <button type="button" id="sideSimulateReceiveBtn" class="px-3 py-2.5 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-xs font-bold transition">+ Receive ₹500</button>
+        </div>
+      </div>
+    </aside>
+
+  </div>
+
+  <script>
+    // =========================================================================
+    // YOGI PAY — State & Seed Data (Demo Simulation Only)
+    // =========================================================================
+    const STORAGE_KEY = 'yogi_pay_state_v1';
+    const GOLD_RATE_PER_G = 7850;
+
+    function createDefaultState() {
+      return {
+        upiPin: '1234',
+        soundEnabled: true,
+        walletBalance: 1250,
+        goldGrams: 0.1274,
+        primaryBankId: 'sbi',
+        banks: [
+          { id: 'sbi', name: 'State Bank of India', last4: '4821', ifsc: 'SBIN0000152', balance: 48250, color: 'from-blue-600 to-indigo-700', branch: 'Patna Main' },
+          { id: 'hdfc', name: 'HDFC Bank', last4: '9034', ifsc: 'HDFC0000231', balance: 21400, color: 'from-slate-700 to-slate-900', branch: 'Boring Road' }
+        ],
+        contacts: [
+          { id: 'c1', name: 'Rahul', full: 'Rahul Sharma', phone: '9876501122', upi: 'rahul.s@yogipay', bg: 'bg-sky-100 text-sky-700' },
+          { id: 'c2', name: 'Priya', full: 'Priya Verma', phone: '9876503344', upi: 'priya.v@okhdfc', bg: 'bg-pink-100 text-pink-700' },
+          { id: 'c3', name: 'Aman', full: 'Aman Singh', phone: '9876505566', upi: 'aman99@ybl', bg: 'bg-emerald-100 text-emerald-700' },
+          { id: 'c4', name: 'Neha', full: 'Neha Kumari', phone: '9876507788', upi: 'neha.k@ibl', bg: 'bg-amber-100 text-amber-700' },
+          { id: 'c5', name: 'Vikash', full: 'Vikash Patel', phone: '9876509900', upi: 'vikash@yogipay', bg: 'bg-purple-100 text-purple-700' }
+        ],
+        stores: [
+          { id: 's1', name: 'Patna Chai Point', cat: 'Food', upi: 'chaipoint@yogipay', dist: '0.4 km', offer: '₹10 cashback', defaultAmt: 60 },
+          { id: 's2', name: 'Fresh Mart Superstore', cat: 'Grocery', upi: 'freshmart@ybl', dist: '0.9 km', offer: '5% off on UPI', defaultAmt: 420 },
+          { id: 's3', name: 'Apollo Pharmacy', cat: 'Pharmacy', upi: 'apollo.patna@okaxis', dist: '1.2 km', offer: 'Instant receipt', defaultAmt: 265 },
+          { id: 's4', name: 'IndianOil Fuel Station', cat: 'Fuel', upi: 'indianoil.br@yogipay', dist: '1.8 km', offer: 'Zero surcharge', defaultAmt: 500 },
+          { id: 's5', name: 'Bansi Vihar Sweets', cat: 'Food', upi: 'bansivihar@ybl', dist: '2.1 km', offer: '₹25 scratch card', defaultAmt: 340 }
+        ],
+        transactions: [
+          { id: 'TXN904182', title: 'Priya Verma', sub: 'priya.v@okhdfc', amount: 1500, type: 'credit', category: 'Transfer', bank: 'SBI ••4821', time: 'Today, 10:15 AM', status: 'SUCCESS' },
+          { id: 'TXN904145', title: 'Patna Chai Point', sub: 'chaipoint@yogipay', amount: 60, type: 'debit', category: 'Merchant', bank: 'Yogi Wallet', time: 'Yesterday, 6:40 PM', status: 'SUCCESS' },
+          { id: 'TXN904098', title: 'SBPDCL Electricity', sub: 'Consumer #44120987', amount: 1480, type: 'debit', category: 'Bill', bank: 'SBI ••4821', time: '21 Dec, 11:20 AM', status: 'SUCCESS' },
+          { id: 'TXN904021', title: 'Cashback Reward', sub: 'Scratch Card Bonus', amount: 25, type: 'credit', category: 'Reward', bank: 'Yogi Wallet', time: '19 Dec, 4:05 PM', status: 'SUCCESS' }
+        ],
+        scratchCards: [
+          { id: 'sc1', title: 'Welcome Bonus', amount: 35, scratched: false },
+          { id: 'sc2', title: 'Bill Pay Reward', amount: 50, scratched: false },
+          { id: 'sc3', title: 'UPI Streak Card', amount: 25, scratched: true }
+        ],
+        notifications: [
+          { id: 'n1', title: '₹1,500 Received', body: 'Priya Verma sent you ₹1,500 via UPI.', time: 'Today, 10:15 AM', read: false },
+          { id: 'n2', title: '2 Unscratched Cards', body: 'Open Rewards tab to claim up to ₹85 cashback!', time: 'Yesterday', read: false }
+        ]
+      };
+    }
+
+    let state = loadState();
+    let currentTab = 'home';
+    let currentStoreCat = 'All';
+    let currentHistFilter = 'All';
+    let bannerIdx = 0;
+
+    const BANNERS = [
+      { title: 'Pay Bills & Win Cashback', sub: 'Scratch cards on every payment over ₹50 in this demo.', btn: 'Pay Now', action: () => openBillModal('electricity') },
+      { title: 'Instant Zero-Fee UPI', sub: 'Send money to mobile numbers, banks, or QR codes.', btn: 'Send Money', action: () => openSendModal('mobile') },
+      { title: 'Start with ₹100 Digital Gold', sub: 'Build your demo gold vault right inside Yogi Pay.', btn: 'Buy Gold', action: () => switchTab('stores') }
+    ];
+
+    const BILL_CONFIG = {
+      mobile: {
+        title: 'Mobile Recharge',
+        label: 'Mobile Number',
+        placeholder: '10-digit mobile number',
+        providers: ['Jio Prepaid', 'Airtel Prepaid', 'Vi Prepaid', 'BSNL'],
+        plans: [
+          { amt: 239, desc: '1.5 GB/day • 28 Days • Unlimited Calls' },
+          { amt: 299, desc: '2 GB/day • 28 Days • Unlimited 5G' },
+          { amt: 666, desc: '1.5 GB/day • 84 Days • Best Value' },
+          { amt: 719, desc: '2 GB/day • 84 Days • Unlimited 5G' }
+        ]
+      },
+      electricity: { title: 'Electricity Bill', label: 'Consumer ID', placeholder: 'e.g. 44120987', providers: ['SBPDCL (South Bihar)', 'NBPDCL (North Bihar)', 'Tata Power', 'BSES Rajdhani'], defaultAmt: 1240 },
+      dth: { title: 'DTH Recharge', label: 'Subscriber ID', placeholder: 'e.g. 301928374', providers: ['Tata Play', 'Airtel Digital TV', 'Dish TV', 'Sun Direct'], defaultAmt: 350 },
+      fastag: { title: 'FASTag Recharge', label: 'Vehicle Number', placeholder: 'e.g. BR01AB1234', providers: ['ICICI FASTag', 'SBI FASTag', 'HDFC FASTag', 'Airtel FASTag'], defaultAmt: 500 },
+      creditcard: { title: 'Credit Card Bill', label: 'Last 4 Digits of Card', placeholder: 'e.g. 5542', providers: ['HDFC Credit Card', 'SBI Card', 'ICICI Credit Card', 'Axis Bank Card'], defaultAmt: 4500 },
+      broadband: { title: 'Broadband / Wi-Fi', label: 'Account / Landline ID', placeholder: 'e.g. JIOF99201', providers: ['JioFiber', 'Airtel Xstream', 'BSNL Bharat Fiber', 'ACT Fibernet'], defaultAmt: 799 },
+      gas: { title: 'Book LPG Cylinder', label: 'Registered Mobile / LPG ID', placeholder: 'e.g. 9876543210', providers: ['Indane Gas', 'HP Gas', 'Bharat Gas'], defaultAmt: 942 },
+      water: { title: 'Water Bill', label: 'Connection Number', placeholder: 'e.g. WTR77210', providers: ['Patna Municipal Water', 'State Jal Board', 'City Water Supply'], defaultAmt: 320 }
+    };
+
+    const COUPONS = [
+      { code: 'YOGI50', title: 'Flat ₹50 Cashback', desc: 'On electricity bill payment above ₹1,000' },
+      { code: 'RECHARGE20', title: '₹20 Off Recharge', desc: 'Valid on mobile recharges of ₹299 or more' },
+      { code: 'GOLD10', title: 'Extra 1% Gold', desc: 'On Digital Gold purchases above ₹500' }
+    ];
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.banks) && parsed.banks.length > 0) return parsed;
+        }
+      } catch (e) {}
+      return createDefaultState();
+    }
+
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+    }
+
+    function formatINR(num) {
+      const n = Number(num) || 0;
+      return '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: n % 1 === 0 ? 0 : 2, maximumFractionDigits: 2 });
+    }
+
+    function getPrimaryBank() {
+      return state.banks.find(b => b.id === state.primaryBankId) || state.banks[0];
+    }
+
+    function nowLabel() {
+      const d = new Date();
+      return 'Today, ' + d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true });
+    }
+
+    function genTxnId() {
+      return 'TXN' + Math.floor(100000 + Math.random() * 899999);
+    }
+
+    // Subtle synthesized chime using Web Audio API
+    function playChime(type = 'success') {
+      if (!state.soundEnabled) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+        const freqs = type === 'success' ? [587.33, 880, 1174.66] : [300, 220];
+        freqs.forEach((f, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = type === 'success' ? 'sine' : 'triangle';
+          osc.frequency.setValueAtTime(f, now + idx * 0.08);
+          gain.gain.setValueAtTime(0.001, now + idx * 0.08);
+          gain.gain.exponentialRampToValueAtTime(0.11, now + idx * 0.08 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.28);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.08);
+          osc.stop(now + idx * 0.08 + 0.3);
+        });
+      } catch (e) {}
+    }
+
+    function fireConfetti() {
+      if (typeof confetti === 'function') {
+        confetti({ particleCount: 55, spread: 60, origin: { y: 0.65 }, colors: ['#5f259f', '#7b3fe4', '#10b981', '#f59e0b'] });
+      }
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('opacity-0', 'translate-y-3');
+      el.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add('opacity-0', 'translate-y-3');
+        el.classList.remove('opacity-100', 'translate-y-0');
+      }, 2400);
+    }
+
+    function copyText(text, label = 'Copied!') {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast(label)).catch(() => fallbackCopy(text, label));
+      } else {
+        fallbackCopy(text, label);
+      }
+    }
+    function fallbackCopy(text, label) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); showToast(label); } catch (e) { showToast('Copy unavailable'); }
+      document.body.removeChild(ta);
+    }
+
+    // Modal helper
+    function openModal(html) {
+      const root = document.getElementById('modalRoot');
+      const card = document.getElementById('modalCard');
+      card.innerHTML = html;
+      root.classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeModal() {
+      document.getElementById('modalRoot').classList.add('hidden');
+      document.getElementById('modalCard').innerHTML = '';
+    }
+
+    // =========================================================================
+    // Rendering Functions
+    // =========================================================================
+    function renderAll() {
+      const primary = getPrimaryBank();
+      document.getElementById('homePrimaryBank').textContent = `${primary.name.split(' ')[0]} ••${primary.last4}`;
+      document.getElementById('homeWalletAmt').textContent = formatINR(state.walletBalance);
+      const unscratched = state.scratchCards.filter(c => !c.scratched).length;
+      document.getElementById('homeRewardCount').textContent = unscratched === 1 ? '1 new card' : `${unscratched} new cards`;
+
+      // Notification badge
+      const unread = state.notifications.filter(n => !n.read).length;
+      const badge = document.getElementById('notifBadge');
+      if (unread > 0) {
+        badge.textContent = unread;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+
+      // Sound icon
+      const soundIcon = document.getElementById('soundIcon');
+      if (soundIcon) {
+        soundIcon.setAttribute('data-lucide', state.soundEnabled ? 'volume-2' : 'volume-x');
+      }
+
+      // Gold
+      document.getElementById('goldGrams').textContent = state.goldGrams.toFixed(4);
+      document.getElementById('goldValue').textContent = formatINR(state.goldGrams * GOLD_RATE_PER_G);
+
+      renderQuickContacts();
+      renderHomeRecentTxns();
+      renderStores();
+      renderRewards();
+      renderHistory();
+      renderProfileBanks();
+      renderDesktopSidebar();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderQuickContacts() {
+      const row = document.getElementById('quickContactsRow');
+      row.innerHTML = state.contacts.map(c => `
+        <button type="button" data-contact-id="${c.id}" class="flex flex-col items-center gap-1 shrink-0 w-14 group">
+          <div class="w-11 h-11 rounded-full ${c.bg} font-bold text-sm flex items-center justify-center group-hover:scale-105 transition ring-2 ring-transparent group-hover:ring-yogi-300">
+            ${c.name.slice(0, 1)}
+          </div>
+          <span class="text-[11px] font-medium text-slate-700 truncate w-full text-center">${c.name}</span>
+        </button>
+      `).join('');
+      row.querySelectorAll('[data-contact-id]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const c = state.contacts.find(x => x.id === btn.dataset.contactId);
+          if (c) openSendModal('mobile', { name: c.full, to: c.phone, upi: c.upi });
+        });
+      });
+    }
+
+    function txnRowHtml(t) {
+      const isCredit = t.type === 'credit';
+      const icon = isCredit ? 'arrow-down-left' : (t.category === 'Bill' ? 'receipt' : 'arrow-up-right');
+      const iconBg = isCredit ? 'bg-emerald-100 text-emerald-700' : 'bg-yogi-50 text-yogi-700';
+      return `
+        <button type="button" data-txn-id="${t.id}" class="w-full py-2.5 px-3 flex items-center justify-between gap-2.5 hover:bg-slate-50 transition text-left">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-9 h-9 rounded-xl ${iconBg} flex items-center justify-center shrink-0">
+              <i data-lucide="${icon}" class="w-4 h-4"></i>
+            </div>
+            <div class="min-w-0">
+              <p class="text-xs font-bold text-slate-800 truncate">${escapeHtml(t.title)}</p>
+              <p class="text-[10px] text-slate-500 truncate">${escapeHtml(t.time)} • ${escapeHtml(t.bank)}</p>
+            </div>
+          </div>
+          <div class="text-right shrink-0">
+            <p class="text-xs font-extrabold ${isCredit ? 'text-emerald-600' : 'text-slate-900'}">${isCredit ? '+' : '-'}${formatINR(t.amount)}</p>
+            <p class="text-[9px] font-semibold text-slate-400 uppercase">${escapeHtml(t.category)}</p>
+          </div>
+        </button>
+      `;
+    }
+
+    function renderHomeRecentTxns() {
+      const el = document.getElementById('homeRecentTxns');
+      const slice = state.transactions.slice(0, 4);
+      el.innerHTML = slice.length ? slice.map(txnRowHtml).join('') : `<p class="text-xs text-slate-400 text-center py-4">No transactions yet.</p>`;
+      el.querySelectorAll('[data-txn-id]').forEach(btn => {
+        btn.addEventListener('click', () => openReceiptModal(btn.dataset.txnId));
+      });
+    }
+
+    function renderHistory() {
+      const q = (document.getElementById('historySearch').value || '').trim().toLowerCase();
+      const list = state.transactions.filter(t => {
+        const matchFilter =
+          currentHistFilter === 'All' ||
+          t.type === currentHistFilter ||
+          t.category === currentHistFilter;
+        const matchQ = !q ||
+          t.title.toLowerCase().includes(q) ||
+          t.sub.toLowerCase().includes(q) ||
+          t.category.toLowerCase().includes(q) ||
+          t.id.toLowerCase().includes(q);
+        return matchFilter && matchQ;
+      });
+      const el = document.getElementById('historyFullList');
+      el.innerHTML = list.length
+        ? list.map(txnRowHtml).join('')
+        : `<p class="text-xs text-slate-400 text-center py-8">No matching transactions found.</p>`;
+      el.querySelectorAll('[data-txn-id]').forEach(btn => {
+        btn.addEventListener('click', () => openReceiptModal(btn.dataset.txnId));
+      });
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderStores() {
+      const el = document.getElementById('storesList');
+      const items = currentStoreCat === 'All' ? state.stores : state.stores.filter(s => s.cat === currentStoreCat);
+      el.innerHTML = items.map(s => `
+        <div class="p-3 rounded-2xl border border-slate-100 bg-slate-50/70 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <p class="text-xs font-bold text-slate-800 truncate">${escapeHtml(s.name)}</p>
+            <p class="text-[11px] text-slate-500">${escapeHtml(s.cat)} • ${escapeHtml(s.dist)}</p>
+            <span class="inline-block mt-1 text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">${escapeHtml(s.offer)}</span>
+          </div>
+          <button type="button" data-pay-store="${s.id}" class="shrink-0 bg-yogi-600 hover:bg-yogi-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition">
+            Pay
+          </button>
+        </div>
+      `).join('');
+      el.querySelectorAll('[data-pay-store]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const s = state.stores.find(x => x.id === btn.dataset.payStore);
+          if (s) openSendModal('upi', { name: s.name, to: s.upi, amount: s.defaultAmt, category: 'Merchant' });
+        });
+      });
+    }
+
+    function renderRewards() {
+      const earned = state.scratchCards.filter(c => c.scratched).reduce((a, b) => a + b.amount, 0);
+      document.getElementById('rewardsTotalEarned').textContent = formatINR(earned);
+
+      const grid = document.getElementById('scratchCardsGrid');
+      grid.innerHTML = state.scratchCards.map(c => {
+        if (c.scratched) {
+          return `
+            <div class="rounded-2xl p-3.5 h-32 bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-200 flex flex-col items-center justify-center text-center">
+              <i data-lucide="trophy" class="w-6 h-6 text-amber-500 mb-1"></i>
+              <p class="text-lg font-extrabold text-emerald-700">${formatINR(c.amount)}</p>
+              <p class="text-[10px] font-semibold text-slate-500">${escapeHtml(c.title)}</p>
+            </div>
+          `;
+        }
+        return `
+          <button type="button" data-scratch-id="${c.id}" class="rounded-2xl p-3.5 h-32 scratch-overlay text-white shadow-md hover:scale-[1.02] transition flex flex-col items-center justify-center text-center">
+            <i data-lucide="sparkles" class="w-6 h-6 text-amber-300 mb-1"></i>
+            <p class="text-xs font-bold">Tap to Scratch</p>
+            <p class="text-[10px] text-purple-200 mt-0.5">${escapeHtml(c.title)}</p>
+          </button>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('[data-scratch-id]').forEach(btn => {
+        btn.addEventListener('click', () => scratchCard(btn.dataset.scratchId));
+      });
+
+      const cl = document.getElementById('couponsList');
+      cl.innerHTML = COUPONS.map(cp => `
+        <div class="p-3 rounded-xl border border-dashed border-yogi-300 bg-yogi-50/50 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <p class="text-xs font-bold text-slate-800">${escapeHtml(cp.title)}</p>
+            <p class="text-[11px] text-slate-500">${escapeHtml(cp.desc)}</p>
+          </div>
+          <button type="button" data-copy-code="${cp.code}" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-white border border-yogi-300 text-yogi-700 text-[11px] font-extrabold hover:bg-yogi-600 hover:text-white transition">
+            ${cp.code}
+          </button>
+        </div>
+      `).join('');
+      cl.querySelectorAll('[data-copy-code]').forEach(btn => {
+        btn.addEventListener('click', () => copyText(btn.dataset.copyCode, `Coupon ${btn.dataset.copyCode} copied!`));
+      });
+    }
+
+    function renderProfileBanks() {
+      const el = document.getElementById('profileBanksList');
+      el.innerHTML = state.banks.map(b => {
+        const isPrimary = b.id === state.primaryBankId;
+        return `
+          <div class="p-3 rounded-2xl border ${isPrimary ? 'border-yogi-500 bg-yogi-50/40' : 'border-slate-200 bg-white'} flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-10 h-10 rounded-xl bg-gradient-to-br ${b.color} text-white flex items-center justify-center shrink-0">
+                <i data-lucide="landmark" class="w-4 h-4"></i>
+              </div>
+              <div class="min-w-0">
+                <p class="text-xs font-bold text-slate-800 truncate">${escapeHtml(b.name)} ••${escapeHtml(b.last4)}</p>
+                <p class="text-[10px] text-slate-500">${escapeHtml(b.ifsc)} • ${escapeHtml(b.branch)}</p>
+              </div>
+            </div>
+            ${isPrimary
+              ? `<span class="text-[10px] font-bold text-yogi-700 bg-yogi-100 px-2 py-1 rounded-full shrink-0">Primary</span>`
+              : `<button type="button" data-set-primary="${b.id}" class="text-[10px] font-bold text-slate-600 hover:text-yogi-700 border border-slate-200 px-2 py-1 rounded-full shrink-0">Set Primary</button>`
+            }
+          </div>
+        `;
+      }).join('');
+      el.querySelectorAll('[data-set-primary]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.primaryBankId = btn.dataset.setPrimary;
+          saveState();
+          renderAll();
+          showToast('Primary bank updated!');
+        });
+      });
+    }
+
+    function renderDesktopSidebar() {
+      const sidePin = document.getElementById('sidePinDisplay');
+      if (sidePin) sidePin.textContent = state.upiPin;
+      const totalFunds = state.banks.reduce((s, b) => s + b.balance, 0) + state.walletBalance;
+      const sideTotal = document.getElementById('sideTotalFunds');
+      if (sideTotal) sideTotal.textContent = formatINR(totalFunds);
+
+      const snap = document.getElementById('sideAccountsSnapshot');
+      if (!snap) return;
+      snap.innerHTML = state.banks.map(b => `
+        <div class="flex items-center justify-between text-xs py-1.5 px-2.5 rounded-xl bg-slate-50">
+          <span class="font-semibold text-slate-700">${escapeHtml(b.name)} ••${escapeHtml(b.last4)}</span>
+          <span class="font-extrabold text-slate-900">${formatINR(b.balance)}</span>
+        </div>
+      `).join('') + `
+        <div class="flex items-center justify-between text-xs py-1.5 px-2.5 rounded-xl bg-blue-50">
+          <span class="font-semibold text-blue-800">Yogi Pay Wallet</span>
+          <span class="font-extrabold text-blue-900">${formatINR(state.walletBalance)}</span>
+        </div>
+      `;
+    }
+
+    function escapeHtml(str) {
+      return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    // =========================================================================
+    // Tab Switching
+    // =========================================================================
+    function switchTab(tab) {
+      currentTab = tab;
+      document.querySelectorAll('.app-view').forEach(v => v.classList.add('hidden'));
+      const target = document.getElementById(`view-${tab}`);
+      if (target) target.classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.classList.toggle('text-yogi-600', active);
+        btn.classList.toggle('text-slate-500', !active);
+        const span = btn.querySelector('span');
+        if (span) {
+          span.classList.toggle('font-bold', active);
+          span.classList.toggle('font-semibold', !active);
+        }
+      });
+      document.getElementById('mainScroll').scrollTop = 0;
+      renderAll();
+    }
+
+    // =========================================================================
+    // Core Payment Engine + UPI PIN Modal
+    // =========================================================================
+    function openPinModal({ title, subtitle, amountText, onSuccess }) {
+      let pin = '';
+      openModal(`
+        <div class="p-5">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <p class="text-[11px] font-bold uppercase tracking-wider text-yogi-600">Yogi Pay Secure PIN</p>
+              <h3 class="text-sm font-bold text-slate-900">${escapeHtml(title)}</h3>
+            </div>
+            <button type="button" id="pinCloseBtn" class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-600"><i data-lucide="x" class="w-4 h-4"></i></button>
+          </div>
+          <div class="bg-yogi-50 rounded-2xl p-3 flex items-center justify-between mb-4">
+            <span class="text-xs text-slate-600">${escapeHtml(subtitle)}</span>
+            ${amountText ? `<span class="text-sm font-extrabold text-yogi-800">${escapeHtml(amountText)}</span>` : ''}
+          </div>
+          <p class="text-center text-xs font-semibold text-slate-600 mb-2">Enter 4-digit Demo UPI PIN</p>
+          <div id="pinDots" class="flex justify-center gap-3.5 my-3">
+            ${[0,1,2,3].map(() => `<span class="w-4 h-4 rounded-full border-2 border-yogi-600 bg-transparent transition"></span>`).join('')}
+          </div>
+          <p id="pinError" class="text-center text-[11px] font-semibold text-rose-600 h-4"></p>
+          <p class="text-center text-[10px] text-slate-400 mb-3">Demo PIN hint: <strong class="text-slate-600">${escapeHtml(state.upiPin)}</strong></p>
+          <div class="grid grid-cols-3 gap-2">
+            ${[1,2,3,4,5,6,7,8,9].map(n => `<button type="button" data-digit="${n}" class="h-12 rounded-2xl bg-slate-100 hover:bg-slate-200 font-bold text-lg text-slate-800 transition">${n}</button>`).join('')}
+            <button type="button" data-digit="del" class="h-12 rounded-2xl bg-slate-100 hover:bg-slate-200 font-semibold text-sm text-slate-600 flex items-center justify-center"><i data-lucide="delete" class="w-5 h-5"></i></button>
+            <button type="button" data-digit="0" class="h-12 rounded-2xl bg-slate-100 hover:bg-slate-200 font-bold text-lg text-slate-800 transition">0</button>
+            <button type="button" data-digit="ok" class="h-12 rounded-2xl bg-yogi-600 hover:bg-yogi-700 font-bold text-sm text-white flex items-center justify-center shadow-sm">OK</button>
+          </div>
+        </div>
+      `);
+
+      const dots = document.querySelectorAll('#pinDots span');
+      const errEl = document.getElementById('pinError');
+      const updateDots = () => {
+        dots.forEach((d, idx) => {
+          d.classList.toggle('bg-yogi-600', idx < pin.length);
+          d.classList.toggle('bg-transparent', idx >= pin.length);
+        });
+      };
+
+      const submitPin = () => {
+        if (pin.length < 4) {
+          errEl.textContent = 'Please enter all 4 digits';
+          return;
+        }
+        if (pin === state.upiPin) {
+          onSuccess();
+        } else {
+          playChime('error');
+          errEl.textContent = `Incorrect PIN (demo PIN is ${state.upiPin})`;
+          const dotsWrap = document.getElementById('pinDots');
+          dotsWrap.classList.remove('animate-shake');
+          void dotsWrap.offsetWidth;
+          dotsWrap.classList.add('animate-shake');
+          pin = '';
+          updateDots();
+        }
+      };
+
+      document.getElementById('pinCloseBtn').addEventListener('click', closeModal);
+      document.querySelectorAll('[data-digit]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const val = btn.dataset.digit;
+          errEl.textContent = '';
+          if (val === 'del') {
+            pin = pin.slice(0, -1);
+            updateDots();
+          } else if (val === 'ok') {
+            submitPin();
+          } else if (pin.length < 4) {
+            pin += val;
+            updateDots();
+            if (pin.length === 4) setTimeout(submitPin, 140);
+          }
+        });
+      });
+    }
+
+    function executeDebit({ title, sub, amount, category, sourceId, rewardEligible = true }) {
+      const amt = Number(amount);
+      if (!amt || amt <= 0) {
+        showToast('Enter a valid amount');
+        return false;
+      }
+      let bankLabel = '';
+      if (sourceId === 'wallet') {
+        if (state.walletBalance < amt) {
+          showToast('Insufficient Yogi Wallet balance');
+          return false;
+        }
+        state.walletBalance = Number((state.walletBalance - amt).toFixed(2));
+        bankLabel = 'Yogi Wallet';
+      } else {
+        const bank = state.banks.find(b => b.id === sourceId) || getPrimaryBank();
+        if (bank.balance < amt) {
+          showToast(`Insufficient balance in ${bank.name}`);
+          return false;
+        }
+        bank.balance = Number((bank.balance - amt).toFixed(2));
+        bankLabel = `${bank.name.split(' ')[0]} ••${bank.last4}`;
+      }
+
+      const txn = {
+        id: genTxnId(),
+        title,
+        sub,
+        amount: amt,
+        type: 'debit',
+        category,
+        bank: bankLabel,
+        time: nowLabel(),
+        status: 'SUCCESS'
+      };
+      state.transactions.unshift(txn);
+      state.notifications.unshift({
+        id: 'n' + Date.now(),
+        title: `Paid ${formatINR(amt)}`,
+        body: `Payment to ${title} via ${bankLabel} succeeded.`,
+        time: txn.time,
+        read: false
+      });
+
+      let earnedCard = null;
+      if (rewardEligible && amt >= 50) {
+        const rewardAmt = [5, 10, 15, 20, 25, 40][Math.floor(Math.random() * 6)];
+        earnedCard = { id: 'sc' + Date.now(), title: `${category} Cashback`, amount: rewardAmt, scratched: false };
+        state.scratchCards.unshift(earnedCard);
+      }
+
+      saveState();
+      playChime('success');
+      fireConfetti();
+      renderAll();
+      openSuccessModal(txn, earnedCard);
+      return true;
+    }
+
+    function openSuccessModal(txn, earnedCard) {
+      openModal(`
+        <div class="p-6 text-center">
+          <div class="w-16 h-16 mx-auto rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mb-3">
+            <i data-lucide="check-circle-2" class="w-10 h-10"></i>
+          </div>
+          <p class="text-xs font-bold uppercase tracking-wider text-emerald-600">Payment Successful</p>
+          <h2 class="text-3xl font-extrabold text-slate-900 mt-1">${formatINR(txn.amount)}</h2>
+          <p class="text-sm font-semibold text-slate-700 mt-1">Paid to ${escapeHtml(txn.title)}</p>
+          <p class="text-xs text-slate-500">${escapeHtml(txn.sub)}</p>
+
+          <div class="mt-4 bg-slate-50 rounded-2xl p-3 text-left text-xs space-y-1.5 border border-slate-100">
+            <div class="flex justify-between"><span class="text-slate-500">Transaction ID</span><span class="font-bold text-slate-800">${txn.id}</span></div>
+            <div class="flex justify-between"><span class="text-slate-500">Paid via</span><span class="font-bold text-slate-800">${escapeHtml(txn.bank)}</span></div>
+            <div class="flex justify-between"><span class="text-slate-500">Time</span><span class="font-medium text-slate-700">${escapeHtml(txn.time)}</span></div>
+          </div>
+
+          ${earnedCard ? `
+            <button type="button" id="claimCardFromSuccessBtn" class="mt-3 w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-fuchsia-600 to-yogi-600 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-sm hover:opacity-95 transition">
+              <i data-lucide="gift" class="w-4 h-4"></i> You won a Scratch Card! Open Rewards
+            </button>
+          ` : ''}
+
+          <button type="button" id="doneSuccessBtn" class="mt-3 w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold transition">
+            Done
+          </button>
+        </div>
+      `);
+      document.getElementById('doneSuccessBtn').addEventListener('click', closeModal);
+      const claimBtn = document.getElementById('claimCardFromSuccessBtn');
+      if (claimBtn) {
+        claimBtn.addEventListener('click', () => { closeModal(); switchTab('rewards'); });
+      }
+    }
+
+    // =========================================================================
+    // Feature Modals
+    // =========================================================================
+    function sourceSelectOptions() {
+      return state.banks.map(b => `<option value="${b.id}" ${b.id === state.primaryBankId ? 'selected' : ''}>${escapeHtml(b.name)} ••${b.last4} (${formatINR(b.balance)})</option>`).join('') +
+        `<option value="wallet">Yogi Pay Wallet (${formatINR(state.walletBalance)})</option>`;
+    }
+
+    function openSendModal(mode = 'mobile', prefill = {}) {
+      const titles = { mobile: 'Send to Mobile Number', bank: 'Send to Bank / UPI ID', upi: 'Pay Merchant / UPI' };
+      const label = mode === 'mobile' ? 'Mobile Number' : (mode === 'bank' ? 'Account No. / UPI ID' : 'UPI ID');
+      openModal(`
+        <div class="p-5">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-base font-bold text-slate-900">${titles[mode] || 'Send Money'}</h3>
+            <button type="button" id="mClose" class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
+          </div>
+          <form id="sendForm" class="space-y-3">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">${label}</label>
+              <input id="sfTo" type="text" required value="${escapeHtml(prefill.to || prefill.upi || '')}" placeholder="${mode === 'mobile' ? 'Enter 10-digit number' : 'name@bank'}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-yogi-500" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Recipient Name</label>
+              <input id="sfName" type="text" required value="${escapeHtml(prefill.name || '')}" placeholder="e.g. Rahul Sharma" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-yogi-500" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Amount (₹)</label>
+              <input id="sfAmt" type="number" min="1" step="0.01" required value="${prefill.amount || ''}" placeholder="Enter amount" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-lg font-extrabold text-yogi-800 focus:outline-none focus:ring-2 focus:ring-yogi-500" />
+              <div class="flex gap-1.5 mt-2">
+                ${[100, 250, 500, 1000].map(v => `<button type="button" data-quick-amt="${v}" class="px-2.5 py-1 rounded-lg bg-yogi-50 text-yogi-700 text-xs font-bold hover:bg-yogi-100">₹${v}</button>`).join('')}
+              </div>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Pay From</label>
+              <select id="sfSource" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-yogi-500">
+                ${sourceSelectOptions()}
+              </select>
+            </div>
+            <button type="submit" class="w-full py-3 rounded-xl bg-yogi-600 hover:bg-yogi-700 text-white text-sm font-bold shadow-md transition">
+              Proceed to Pay
+            </button>
+          </form>
+        </div>
+      `);
+      document.getElementById('mClose').addEventListener('click', closeModal);
+      document.querySelectorAll('[data-quick-amt]').forEach(b => {
+        b.addEventListener('click', () => { document.getElementById('sfAmt').value = b.dataset.quickAmt; });
+      });
+      document.getElementById('sendForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const to = document.getElementById('sfTo').value.trim();
+        const name = document.getElementById('sfName').value.trim();
+        const amt = Number(document.getElementById('sfAmt').value);
+        const sourceId = document.getElementById('sfSource').value;
+        if (amt <= 0) return showToast('Enter a valid amount');
+        openPinModal({
+          title: `Pay ${name}`,
+          subtitle: to,
+          amountText: formatINR(amt),
+          onSuccess: () => executeDebit({ title: name, sub: to, amount: amt, category: prefill.category || 'Transfer', sourceId })
+        });
+      });
+    }
+
+    function openSelfTransferModal() {
+      if (state.banks.length < 2) {
+        showToast('Add a second bank account in Profile first!');
+        return;
+      }
+      openModal(`
+        <div class="p-5">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-base font-bold text-slate-900">To Self Account</h3>
+            <button type="button" id="mClose" class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
+          </div>
+          <form id="selfForm" class="space-y-3">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">From Account</label>
+              <select id="selfFrom" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold bg-white">
+                ${state.banks.map((b, i) => `<option value="${b.id}" ${i === 0 ? 'selected' : ''}>${escapeHtml(b.name)} ••${b.last4} (${formatINR(b.balance)})</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">To Account</label>
+              <select id="selfTo" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold bg-white">
+                ${state.banks.map((b, i) => `<option value="${b.id}" ${i === 1 ? 'selected' : ''}>${escapeHtml(b.name)} ••${b.last4} (${formatINR(b.balance)})</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Amount (₹)</label>
+              <input id="selfAmt" type="number" min="1" required placeholder="e.g. 2000" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-lg font-extrabold text-yogi-800" />
+            </div>
+            <button type="submit" class="w-full py-3 rounded-xl bg-yogi-600 hover:bg-yogi-700 text-white text-sm font-bold">Transfer Now</button>
+          </form>
+        </div>
+      `);
+      document.getElementById('mClose').addEventListener('click', closeModal);
+      document.getElementById('selfForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const fromId = document.getElementById('selfFrom').value;
+        const toId = document.getElementById('selfTo').value;
+        const amt = Number(document.getElementById('selfAmt').value);
+        if (fromId === toId) return showToast('Select two different accounts');
+        const fromB = state.banks.find(b => b.id === fromId);
+        const toB = state.banks.find(b => b.id === toId);
+        if (fromB.balance < amt) return showToast('Insufficient balance');
+        openPinModal({
+          title: 'Self Account Transfer',
+          subtitle: `${fromB.last4} → ${toB.last4}`,
+          amountText: formatINR(amt),
+          onSuccess: () => {
+            fromB.balance -= amt;
+            toB.balance += amt;
+            const txn = { id: genTxnId(), title: `Self Transfer (${toB.name.split(' ')[0]})`, sub: `${fromB.last4} to ${toB.last4}`, amount: amt, type: 'debit', category: 'Self', bank: `${fromB.name.split(' ')[0]} ••${fromB.last4}`, time: nowLabel(), status: 'SUCCESS' };
+            state.transactions.unshift(txn);
+            saveState();
+            playChime('success');
+            renderAll();
+            openSuccessModal(txn, null);
+          }
+        });
+      });
+    }
+
+    function openCheckBalanceModal() {
+      openModal(`
+        <div class="p-5">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-base font-bold text-slate-900">Check Bank Balance</h3>
+            <button type="button" id="mClose" class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
+          </div>
+          <p class="text-xs text-slate-500 mb-3">Select an account and verify with your 4-digit UPI PIN.</p>
+          <div class="space-y-2.5">
+            ${state.banks.map(b => `
+              <button type="button" data-check-bank="${b.id}" class="w-full p-3.5 rounded-2xl border border-slate-200 hover:border-yogi-500 hover:bg-yogi-50/40 flex items-center justify-between transition text-left">
+                <div class="flex items-center gap-3">
+                  <div class="w-10 h-10 rounded-xl bg-gradient-to-br ${b.color} text-white flex items-center justify-center"><i data-lucide="landmark" class="w-5 h-5"></i></div>
+                  <div>
+                    <p class="text-xs font-bold text-slate-800">${escapeHtml(b.name)}</p>
+                    <p class="text-[11px] text-slate-500">Account ••${b.last4}</p>
+                  </div>
+                </div>
+                <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+      `);
+      document.getElementById('mClose').addEventListener('click', closeModal);
+      document.querySelectorAll('[data-check-bank]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const bank = state.banks.find(b => b.id === btn.dataset.checkBank);
+          openPinModal({
+            title: 'Fetch Bank Balance',
+            subtitle: `${bank.name} ••${bank.last4}`,
+            amountText: '',
+            onSuccess: () => {
+              playChime('success');
+              openModal(`
+                <div class="p-6 text-center">
+                  <div class="w-14 h-14 mx-auto rounded-full bg-yogi-100 text-yogi-700 flex items-center justify-center mb-3">
+                    <i data-lucide="landmark" class="w-7 h-7"></i>
+                  </div>
+                  <p class="text-xs font-semibold text-slate-500">${escapeHtml(bank.name)} ••${bank.last4}</p>
+                  <p class="text-[11px] font-bold uppercase text-emerald-600 mt-2">Available Balance</p>
+                  <h2 class="text-3xl font-extrabold text-slate-900 mt-1">${formatINR(bank.balance)}</h2>
+                  <button type="button" id="balDone" class="mt-5 w-full py-3 rounded-xl bg-yogi-600 text-white text-sm font-bold">Done</button>
+                </div>
+              `);
+              document.getElementById('balDone').addEventListener('click', closeModal);
+            }
+          });
+        });
+      });
+    }
+
+    function openWalletModal() {
+      openModal(`
+        <div class="p-5">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-base font-bold text-slate-900">Yogi Pay Wallet</h3>
+            <button type="button" id="mClose" class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
+          </div>
+          <div class="rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white p-4 mb-4">
+            <p class="text-xs text-blue-100">Available Wallet Balance</p>
+            <h2 class="text-3xl font-extrabold mt-1">${formatINR(state.walletBalance)}</h2>
+          </div>
+          <form id="walletTopupForm" class="space-y-3">
+            <label class="block text-[11px] font-bold text-slate-600">Add Money to Wallet (₹)</label>
+            <input id="wtAmt" type="number" min="10" required value="500" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-lg font-extrabold text-blue-800" />
+            <div class="flex gap-1.5">
+              ${[200, 500, 1000, 2000].map(v => `<button type="button" data-wt-amt="${v}" class="px-3 py-1 rounded-lg bg-blue-50 text-blue-700 text-xs font-bold hover:bg-blue-100">+₹${v}</button>`).join('')}
+            </div>
+            <select id="wtBank" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold bg-white">
+              ${state.banks.map(b => `<option value="${b.id}">${escapeHtml(b.name)} ••${b.last4} (${formatINR(b.balance)})</option>`).join('')}
+            </select>
+            <button type="submit" class="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold">Top Up Wallet</button>
+          </form>
+        </div>
+      `);
+      document.getElementById('mClose').addEventListener('click', closeModal);
+      document.querySelectorAll('[data-wt-amt]').forEach(b => {
+        b.addEventListener('click', () => { document.getElementById('wtAmt').value = b.dataset.wtAmt; });
+      });
+      document.getElementById('walletTopupForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const amt = Number(document.getElementById('wtAmt').value);
+        const bank = state.banks.find(b => b.id === document.getElementById('wtBank').value);
+        if (!bank || bank.balance < amt) return showToast('Insufficient bank balance');
+        openPinModal({
+          title: 'Add Money to Wallet',
+          subtitle: `From ${bank.name} ••${bank.last4}`,
+          amountText: formatINR(amt),
+          onSuccess: () => {
+            bank.balance -= amt;
+            state.walletBalance += amt;
+            const txn = { id: genTxnId(), title: 'Yogi Wallet Top-up', sub: `From ${bank.name}`, amount: amt, type: 'credit', category: 'Wallet', bank: 'Yogi Wallet', time: nowLabel(), status: 'SUCCESS' };
+            state.transactions.unshift(txn);
+            saveState();
+            playChime('success');
+            renderAll();
+            openSuccessModal(txn, null);
+          }
+        });
+      });
+    }
+
+    function openBillModal(type) {
+      const cfg = BILL_CONFIG[type] || BILL_CONFIG.electricity;
+      const plansHtml = cfg.plans ? `
+        <div class="space-y-1.5">
+          <p class="text-[11px] font-bold text-slate-600">Select Popular Plan</p>
+          ${cfg.plans.map(p => `
+            <button type="button" data-plan-amt="${p.amt}" class="w-full p-2.5 rounded-xl border border-slate-200 hover:border-yogi-500 hover:bg-yogi-50/50 flex items-center justify-between text-left transition">
+              <span class="text-xs font-medium text-slate-700">${escapeHtml(p.desc)}</span>
+              <span class="text-xs font-extrabold text-yogi-700 shrink-0 ml-2">₹${p.amt}</span>
+            </button>
+          `).join('')}
+        </div>
+      ` : '';
+
+      openModal(`
+        <div class="p-5">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-base font-bold text-slate-900">${escapeHtml(cfg.title)}</h3>
+            <button type="button" id="mClose" class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
+          </div>
+          <form id="billForm" class="space-y-3">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Provider / Operator</label>
+              <select id="bfProvider" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold bg-white">
+                ${cfg.providers.map(pr => `<option value="${escapeHtml(pr)}">${escapeHtml(pr)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">${escapeHtml(cfg.label)}</label>
+              <input id="bfNumber" type="text" required placeholder="${escapeHtml(cfg.placeholder)}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
+            </div>
+            ${plansHtml}
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Amount (₹)</label>
+              <input id="bfAmt" type="number" min="1" required value="${cfg.defaultAmt || 299}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-lg font-extrabold text-yogi-800" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Pay Using</label>
+              <select id="bfSource" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold bg-white">
+                ${sourceSelectOptions()}
+              </select>
+            </div>
+            <button type="submit" class="w-full py-3 rounded-xl bg-yogi-600 hover:bg-yogi-700 text-white text-sm font-bold">Pay Bill Securely</button>
+          </form>
+        </div>
+      `);
+      document.getElementById('mClose').addEventListener('click', closeModal);
+      document.querySelectorAll('[data-plan-amt]').forEach(btn => {
+        btn.addEventListener('click', () => { document.getElementById('bfAmt').value = btn.dataset.planAmt; });
+      });
+      document.getElementById('billForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const provider = document.getElementById('bfProvider').value;
+        const num = document.getElementById('bfNumber').value.trim();
+        const amt = Number(document.getElementById('bfAmt').value);
+        const sourceId = document.getElementById('bfSource').value;
+        openPinModal({
+          title: cfg.title,
+          subtitle: `${provider} • ${num}`,
+          amountText: formatINR(amt),
+          onSuccess: () => executeDebit({ title: provider, sub: `ID: ${num}`, amount: amt, category: 'Bill', sourceId })
+        });
+      });
+    }
+
+    function openScanModal() {
+      openModal(`
+        <div class="p-5">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-base font-bold text-slate-900">Scan & Pay QR</h3>
+            <button type="button" id="mClose" class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
+          </div>
+          <div class="relative rounded-2xl bg-slate-900 h-44 overflow-hidden flex items-center justify-center mb-4">
+            <div class="w-32 h-32 border-2 border-purple-400/80 rounded-2xl relative flex items-center justify-center">
+              <i data-lucide="qr-code" class="w-16 h-16 text-white/25"></i>
+              <div class="scan-line absolute left-1 right-1 h-0.5 bg-emerald-400 shadow-[0_0_12px_#34d399]"></div>
+            </div>
+            <p class="absolute bottom-2.5 text-[11px] text-slate-300">Simulated scanner — pick a merchant QR below</p>
+          </div>
+          <div class="space-y-2">
+            ${state.stores.slice(0, 3).map(s => `
+              <button type="button" data-qr-store="${s.id}" class="w-full p-2.5 rounded-xl border border-slate-200 hover:border-yogi-500 hover:bg-yogi-50/40 flex items-center justify-between transition text-left">
+                <div>
+                  <p class="text-xs font-bold text-slate-800">${escapeHtml(s.name)}</p>
+                  <p class="text-[10px] text-slate-500">${escapeHtml(s.upi)}</p>
+                </div>
+                <span class="text-xs font-extrabold text-yogi-700">₹${s.defaultAmt}</span>
+              </button>
+            `).join('')}
+          </div>
+          <button type="button" id="switchToMyQrBtn" class="mt-3 w-full py-2.5 rounded-xl bg-yogi-50 text-yogi-700 text-xs font-bold hover:bg-yogi-100 transition">
+            Show My Yogi Pay QR Code
+          </button>
+        </div>
+      `);
+      document.getElementById('mClose').addEventListener('click', closeModal);
+      document.getElementById('switchToMyQrBtn').addEventListener('click', openMyQrModal);
+      document.querySelectorAll('[data-qr-store]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const s = state.stores.find(x => x.id === btn.dataset.qrStore);
+          if (s) openSendModal('upi', { name: s.name, to: s.upi, amount: s.defaultAmt, category: 'Merchant' });
+        });
+      });
+    }
+
+    function generateFakeQrSvg(seedText) {
+      const size = 21;
+      let hash = 0;
+      for (let i = 0; i < seedText.length; i++) hash = ((hash << 5) - hash + seedText.charCodeAt(i)) | 0;
+      const rand = () => { hash = (hash * 1664525 + 1013904223) | 0; return (hash >>> 0) / 4294967296; };
+
+      const isFinder = (r, c) =>
+        (r < 7 && c < 7) || (r < 7 && c >= size - 7) || (r >= size - 7 && c < 7);
+      const finderFill = (r, c) => {
+        const lr = r < 7 ? r : r - (size - 7);
+        const lc = c < 7 ? c : c - (size - 7);
+        if (lr === 0 || lr === 6 || lc === 0 || lc === 6) return true;
+        if (lr >= 2 && lr <= 4 && lc >= 2 && lc <= 4) return true;
+        return false;
+      };
+
+      let rects = '';
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          const filled = isFinder(r, c) ? finderFill(r, c) : rand() > 0.48;
+          if (filled) rects += `<rect x="${c}" y="${r}" width="1" height="1" rx="0.15" fill="#270d44" />`;
+        }
+      }
+      return `<svg viewBox="-1 -1 ${size + 2} ${size + 2}" class="w-48 h-48 mx-auto rounded-2xl bg-white p-2 border border-purple-100 shadow-inner">${rects}</svg>`;
+    }
+
+    function openMyQrModal() {
+      openModal(`
+        <div class="p-5 text-center">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-base font-bold text-slate-900">My Yogi Pay QR</h3>
+            <button type="button" id="mClose" class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
+          </div>
+          <p class="text-xs text-slate-500 mb-3">Scan with any UPI app (demo visual)</p>
+          ${generateFakeQrSvg('yogi@yogipay')}
+          <p class="text-sm font-extrabold text-slate-900 mt-3">Yogi Kumar</p>
+          <p class="text-xs font-semibold text-yogi-700">yogi@yogipay</p>
+          <div class="grid grid-cols-2 gap-2 mt-4">
+            <button type="button" id="copyMyUpiBtn" class="py-2.5 rounded-xl bg-yogi-600 text-white text-xs font-bold">Copy UPI ID</button>
+            <button type="button" id="simIncomingBtn" class="py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">Simulate +₹500</button>
+          </div>
+        </div>
+      `);
+      document.getElementById('mClose').addEventListener('click', closeModal);
+      document.getElementById('copyMyUpiBtn').addEventListener('click', () => copyText('yogi@yogipay', 'UPI ID yogi@yogipay copied!'));
+      document.getElementById('simIncomingBtn').addEventListener('click', () => simulateIncoming(500));
+    }
+
+    function simulateIncoming(amt = 500) {
+      const bank = getPrimaryBank();
+      bank.balance += amt;
+      const txn = {
+        id: genTxnId(),
+        title: 'Demo Sender (QR)',
+        sub: 'friend@yogipay',
+        amount: amt,
+        type: 'credit',
+        category: 'Transfer',
+        bank: `${bank.name.split(' ')[0]} ••${bank.last4}`,
+        time: nowLabel(),
+        status: 'SUCCESS'
+      };
+      state.transactions.unshift(txn);
+      state.notifications.unshift({ id: 'n' + Date.now(), title: `Received ${formatINR(amt)}`, body: `Demo incoming payment added to ${bank.name}.`, time: txn.time, read: false });
+      saveState();
+      playChime('success');
+      fireConfetti();
+      renderAll();
+      showToast(`Received ${formatINR(amt)} in ${bank.name}!`);
+      closeModal();
+    }
+
+    function scratchCard(id) {
+      const card = state.scratchCards.find(c => c.id === id);
+      if (!card || card.scratched) return;
+      card.scratched = true;
+      state.walletBalance = Number((state.walletBalance + card.amount).toFixed(2));
+      state.transactions.unshift({
+        id: genTxnId(),
+        title: 'Cashback Reward',
+        sub: card.title,
+        amount: card.amount,
+        type: 'credit',
+        category: 'Reward',
+        bank: 'Yogi Wallet',
+        time: nowLabel(),
+        status: 'SUCCESS'
+      });
+      saveState();
+      playChime('success');
+      fireConfetti();
+      renderAll();
+      showToast(`🎉 You won ${formatINR(card.amount)} cashback!`);
+    }
+
+    function openReceiptModal(id) {
+      const t = state.transactions.find(x => x.id === id);
+      if (!t) return;
+      const isCredit = t.type === 'credit';
+      openModal(`
+        <div class="p-5">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-base font-bold text-slate-900">Transaction Details</h3>
+            <button type="button" id="mClose" class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
+          </div>
+          <div class="text-center py-3 rounded-2xl ${isCredit ? 'bg-emerald-50' : 'bg-yogi-50'} mb-4">
+            <p class="text-[11px] font-bold uppercase ${isCredit ? 'text-emerald-700' : 'text-yogi-700'}">${isCredit ? 'Amount Received' : 'Amount Paid'}</p>
+            <h2 class="text-3xl font-extrabold text-slate-900 mt-0.5">${formatINR(t.amount)}</h2>
+            <p class="text-xs font-semibold text-slate-700 mt-1">${escapeHtml(t.title)}</p>
+          </div>
+          <div class="space-y-2 text-xs">
+            <div class="flex justify-between py-1.5 border-b border-slate-100"><span class="text-slate-500">Status</span><span class="font-bold text-emerald-600">${t.status}</span></div>
+            <div class="flex justify-between py-1.5 border-b border-slate-100"><span class="text-slate-500">Transaction ID</span><span class="font-bold text-slate-800">${t.id}</span></div>
+            <div class="flex justify-between py-1.5 border-b border-slate-100"><span class="text-slate-500">Details</span><span class="font-medium text-slate-700">${escapeHtml(t.sub)}</span></div>
+            <div class="flex justify-between py-1.5 border-b border-slate-100"><span class="text-slate-500">Account</span><span class="font-semibold text-slate-800">${escapeHtml(t.bank)}</span></div>
+            <div class="flex justify-between py-1.5"><span class="text-slate-500">Date & Time</span><span class="font-medium text-slate-700">${escapeHtml(t.time)}</span></div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 mt-4">
+            <button type="button" id="copyTxnIdBtn" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700">Copy Txn ID</button>
+            ${!isCredit && t.category !== 'Self' ? `<button type="button" id="repeatPayBtn" class="py-2.5 rounded-xl bg-yogi-600 hover:bg-yogi-700 text-xs font-bold text-white">Pay Again</button>` : `<button type="button" id="receiptDoneBtn" class="py-2.5 rounded-xl bg-yogi-600 text-xs font-bold text-white">Close</button>`}
+          </div>
+        </div>
+      `);
+      document.getElementById('mClose').addEventListener('click', closeModal);
+      document.getElementById('copyTxnIdBtn').addEventListener('click', () => copyText(t.id, `Copied ${t.id}`));
+      const done = document.getElementById('receiptDoneBtn');
+      if (done) done.addEventListener('click', closeModal);
+      const rep = document.getElementById('repeatPayBtn');
+      if (rep) rep.addEventListener('click', () => openSendModal('upi', { name: t.title, to: t.sub, amount: t.amount }));
+    }
+
+    function openNotificationsModal() {
+      state.notifications.forEach(n => { n.read = true; });
+      saveState();
+      renderAll();
+      openModal(`
+        <div class="p-5">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-base font-bold text-slate-900">Notifications</h3>
+            <button type="button" id="mClose" class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
+          </div>
+          <div class="space-y-2">
+            ${state.notifications.slice(0, 8).map(n => `
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                <p class="text-xs font-bold text-slate-800">${escapeHtml(n.title)}</p>
+                <p class="text-[11px] text-slate-600 mt-0.5">${escapeHtml(n.body)}</p>
+                <p class="text-[10px] text-slate-400 mt-1">${escapeHtml(n.time)}</p>
+              </div>
+            `).join('') || '<p class="text-xs text-slate-400 text-center py-4">All caught up!</p>'}
+          </div>
+        </div>
+      `);
+      document.getElementById('mClose').addEventListener('click', closeModal);
+    }
+
+    function openAddBankModal() {
+      openModal(`
+        <div class="p-5">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-base font-bold text-slate-900">Link Bank Account (Demo)</h3>
+            <button type="button" id="mClose" class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
+          </div>
+          <form id="addBankForm" class="space-y-3">
+            <select id="abName" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold bg-white">
+              <option value="ICICI Bank">ICICI Bank</option>
+              <option value="Punjab National Bank">Punjab National Bank</option>
+              <option value="Axis Bank">Axis Bank</option>
+              <option value="Bank of Baroda">Bank of Baroda</option>
+            </select>
+            <input id="abLast4" type="text" maxlength="4" pattern="\\d{4}" required placeholder="Last 4 digits (e.g. 6789)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
+            <button type="submit" class="w-full py-3 rounded-xl bg-yogi-600 text-white text-sm font-bold">Link Account</button>
+          </form>
+        </div>
+      `);
+      document.getElementById('mClose').addEventListener('click', closeModal);
+      document.getElementById('addBankForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const name = document.getElementById('abName').value;
+        const last4 = document.getElementById('abLast4').value;
+        state.banks.push({
+          id: 'bk' + Date.now(),
+          name,
+          last4,
+          ifsc: name.slice(0, 4).toUpperCase() + '0000' + last4.slice(0, 3),
+          balance: 15000,
+          color: 'from-teal-600 to-emerald-700',
+          branch: 'Patna Branch'
+        });
+        saveState();
+        renderAll();
+        closeModal();
+        showToast(`${name} ••${last4} linked with ₹15,000 demo balance!`);
+      });
+    }
+
+    function openChangePinModal() {
+      openModal(`
+        <div class="p-5">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-base font-bold text-slate-900">Change Demo UPI PIN</h3>
+            <button type="button" id="mClose" class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
+          </div>
+          <form id="changePinForm" class="space-y-3">
+            <input id="newPinInput" type="password" inputmode="numeric" maxlength="4" pattern="\\d{4}" required placeholder="Enter new 4-digit PIN" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-center text-lg tracking-widest font-bold" />
+            <button type="submit" class="w-full py-3 rounded-xl bg-yogi-600 text-white text-sm font-bold">Update PIN</button>
+          </form>
+        </div>
+      `);
+      document.getElementById('mClose').addEventListener('click', closeModal);
+      document.getElementById('changePinForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const np = document.getElementById('newPinInput').value.trim();
+        if (!/^\d{4}$/.test(np)) return showToast('PIN must be 4 digits');
+        state.upiPin = np;
+        saveState();
+        renderAll();
+        closeModal();
+        showToast(`Demo UPI PIN updated to ${np}`);
+      });
+    }
+
+    // =========================================================================
+    // Event Wiring
+    // =========================================================================
+    document.querySelectorAll('[data-tab]').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    document.querySelectorAll('[data-action]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const a = btn.dataset.action;
+        if (a === 'send-mobile') openSendModal('mobile');
+        else if (a === 'send-bank') openSendModal('bank');
+        else if (a === 'send-self') openSelfTransferModal();
+        else if (a === 'check-balance') openCheckBalanceModal();
+        else if (a === 'wallet') openWalletModal();
+        else if (a === 'my-qr') openMyQrModal();
+        else if (a === 'refer') copyText('YOGI100', 'Referral code YOGI100 copied! Share to earn ₹100.');
+      });
+    });
+
+    document.querySelectorAll('[data-bill]').forEach(btn => {
+      btn.addEventListener('click', () => openBillModal(btn.dataset.bill));
+    });
+
+    document.querySelectorAll('[data-buy-gold]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const amt = Number(btn.dataset.buyGold);
+        const grams = amt / GOLD_RATE_PER_G;
+        openPinModal({
+          title: 'Buy 24K Digital Gold',
+          subtitle: `${grams.toFixed(4)} g (demo rate)`,
+          amountText: formatINR(amt),
+          onSuccess: () => {
+            if (executeDebit({ title: '24K Digital Gold', sub: `${grams.toFixed(4)} g added to vault`, amount: amt, category: 'Wealth', sourceId: state.primaryBankId })) {
+              state.goldGrams += grams;
+              saveState();
+              renderAll();
+            }
+          }
+        });
+      });
+    });
+
+    document.querySelectorAll('.store-cat-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        currentStoreCat = btn.dataset.storeCat;
+        document.querySelectorAll('.store-cat-btn').forEach(b => {
+          const active = b.dataset.storeCat === currentStoreCat;
+          b.className = `store-cat-btn px-3 py-1 rounded-full text-xs font-semibold shrink-0 ${active ? 'bg-yogi-600 text-white' : 'bg-slate-100 text-slate-600'}`;
+        });
+        renderStores();
+      });
+    });
+
+    document.querySelectorAll('.hist-filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        currentHistFilter = btn.dataset.histFilter;
+        document.querySelectorAll('.hist-filter-btn').forEach(b => {
+          const active = b.dataset.histFilter === currentHistFilter;
+          b.className = `hist-filter-btn px-3 py-1 rounded-full text-[11px] font-semibold shrink-0 ${active ? 'bg-yogi-600 text-white' : 'bg-slate-100 text-slate-600'}`;
+        });
+        renderHistory();
+      });
+    });
+
+    document.getElementById('historySearch').addEventListener('input', renderHistory);
+    document.getElementById('headerProfileBtn').addEventListener('click', () => switchTab('profile'));
+    document.getElementById('openScanHeaderBtn').addEventListener('click', openScanModal);
+    document.getElementById('bottomScanBtn').addEventListener('click', openScanModal);
+    document.getElementById('sideScanBtn').addEventListener('click', openScanModal);
+    document.getElementById('sideSimulateReceiveBtn').addEventListener('click', () => simulateIncoming(500));
+    document.getElementById('openNotifBtn').addEventListener('click', openNotificationsModal);
+    document.getElementById('copyUpiProfileBtn').addEventListener('click', () => copyText('yogi@yogipay', 'UPI ID copied!'));
+    document.getElementById('openAddBankBtn').addEventListener('click', openAddBankModal);
+    document.getElementById('openChangePinBtn').addEventListener('click', openChangePinModal);
+    document.getElementById('soundToggleBtn').addEventListener('click', () => {
+      state.soundEnabled = !state.soundEnabled;
+      saveState();
+      renderAll();
+      showToast(state.soundEnabled ? 'Payment chime ON' : 'Payment chime muted');
+    });
+    document.getElementById('resetDemoBtn').addEventListener('click', () => {
+      state = createDefaultState();
+      saveState();
+      renderAll();
+      showToast('Demo data reset!');
+    });
+
+    document.getElementById('modalRoot').addEventListener('click', e => {
+      if (e.target.id === 'modalRoot') closeModal();
+    });
+
+    document.getElementById('bannerActionBtn').addEventListener('click', () => {
+      BANNERS[bannerIdx].action();
+    });
+
+    setInterval(() => {
+      bannerIdx = (bannerIdx + 1) % BANNERS.length;
+      const b = BANNERS[bannerIdx];
+      document.getElementById('bannerTitle').textContent = b.title;
+      document.getElementById('bannerSub').textContent = b.sub;
+      document.getElementById('bannerActionBtn').textContent = b.btn;
+    }, 5500);
+
+    // Init
+    renderAll();
+  </script>
+</body>
+</html>
